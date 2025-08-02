@@ -1,0 +1,10 @@
+def get_billing_record(record_id):
+    try:
+        # Attempt Cosmos DB read
+        item = container.read_item(item=record_id, partition_key=some_pk)
+        return item
+    except exceptions.CosmosResourceNotFoundError:
+        # Use metadata index to get blob URI if maintained
+        blob_client = blob_container.get_blob_client(f"{record_id}.json")
+        data = blob_client.download_blob().readall()
+        return json.loads(data)

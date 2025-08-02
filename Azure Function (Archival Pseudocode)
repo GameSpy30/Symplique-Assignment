@@ -1,0 +1,24 @@
+# Run as scheduled job (e.g., every night)
+from azure.cosmos import CosmosClient, exceptions
+from azure.storage.blob import BlobServiceClient
+import datetime
+
+def archive_old_data():
+    cosmos_client = CosmosClient(cosmos_uri, credential=key)
+    container = cosmos_client.get_database_client(db_name).get_container_client(container_name)
+    blob_service = BlobServiceClient.from_connection_string(blob_conn_str)
+    blob_container = blob_service.get_container_client(blob_container_name)
+
+    cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=90)
+    # Query Cosmos DB for old records
+    items = container.query_items(
+        query=f"SELECT * FROM c WHERE c.createdOn < '{cutoff.isoformat()}'",
+        enable_cross_partition_query=True
+    )
+    for item in items:
+        # Save to Blob Storage as JSON
+        blob_client = blob_container.get_blob_client(f"{item['id']}.json")
+        blob_client.upload_blob(str(item), overwrite=True)
+        # Optionally update metadata index here
+        # On success, delete item from Cosmos DB
+        container.delete_item(item=item['id'], partition_key=item['partitionKey'])
